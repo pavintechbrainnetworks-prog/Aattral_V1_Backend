@@ -14,7 +14,22 @@ import { SearchModule } from './search/search.module';
 class HealthController {
   @Get()
   check() {
-    return { ok: true, timestamp: new Date().toISOString() };
+    const hasGoogle = Boolean(
+      (process.env.GOOGLE_CLIENT_ID || '').trim() &&
+        (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
+    );
+    const hasFacebook = Boolean(
+      (process.env.FACEBOOK_APP_ID || '').trim() &&
+        (process.env.FACEBOOK_APP_SECRET || '').trim(),
+    );
+    return {
+      ok: true,
+      timestamp: new Date().toISOString(),
+      oauth: {
+        googleConfigured: hasGoogle,
+        facebookConfigured: hasFacebook,
+      },
+    };
   }
 }
 

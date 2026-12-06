@@ -7,11 +7,18 @@ import { OAuthUserProfile } from '../../users/users.service';
 @Injectable()
 export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
   constructor(config: ConfigService) {
-    const clientID = config.get<string>('facebook.appId') || 'not-configured';
+    const clientID =
+      (config.get<string>('facebook.appId') || process.env.FACEBOOK_APP_ID || '')
+        .trim()
+        .replace(/^["']|["']$/g, '') || 'not-configured';
     const clientSecret =
-      config.get<string>('facebook.appSecret') || 'not-configured';
+      (config.get<string>('facebook.appSecret') || process.env.FACEBOOK_APP_SECRET || '')
+        .trim()
+        .replace(/^["']|["']$/g, '') || 'not-configured';
     const callbackURL =
-      config.get<string>('facebook.callbackUrl') ||
+      (config.get<string>('facebook.callbackUrl') || process.env.FACEBOOK_CALLBACK_URL || '')
+        .trim()
+        .replace(/^["']|["']$/g, '') ||
       'http://localhost:5000/api/auth/facebook/callback';
 
     super({

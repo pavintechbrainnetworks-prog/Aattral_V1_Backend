@@ -20,6 +20,15 @@ function setStateCookie(res: Response, state: string, isProd: boolean) {
   });
 }
 
+function readEnvValue(
+  config: ConfigService,
+  configPath: string,
+  envKey: string,
+): string {
+  const raw = config.get<string>(configPath) || process.env[envKey] || '';
+  return raw.trim().replace(/^["']|["']$/g, '');
+}
+
 @Injectable()
 export class GoogleOAuthGuard extends AuthGuard('google') {
   constructor(private readonly config: ConfigService) {
@@ -27,9 +36,13 @@ export class GoogleOAuthGuard extends AuthGuard('google') {
   }
 
   canActivate(context: ExecutionContext) {
-    const clientId = this.config.get<string>('google.clientId');
-    const clientSecret = this.config.get<string>('google.clientSecret');
+    const clientId = readEnvValue(this.config, 'google.clientId', 'GOOGLE_CLIENT_ID');
+    const clientSecret = readEnvValue(this.config, 'google.clientSecret', 'GOOGLE_CLIENT_SECRET');
     if (!clientId || !clientSecret) {
+      console.warn('[GoogleOAuthGuard] Missing Google OAuth env vars:', {
+        hasClientId: Boolean(clientId),
+        hasClientSecret: Boolean(clientSecret),
+      });
       throw new ServiceUnavailableException(
         'Google OAuth is not configured on the server.',
       );
@@ -58,9 +71,13 @@ export class FacebookOAuthGuard extends AuthGuard('facebook') {
   }
 
   canActivate(context: ExecutionContext) {
-    const appId = this.config.get<string>('facebook.appId');
-    const appSecret = this.config.get<string>('facebook.appSecret');
+    const appId = readEnvValue(this.config, 'facebook.appId', 'FACEBOOK_APP_ID');
+    const appSecret = readEnvValue(this.config, 'facebook.appSecret', 'FACEBOOK_APP_SECRET');
     if (!appId || !appSecret) {
+      console.warn('[FacebookOAuthGuard] Missing Facebook OAuth env vars:', {
+        hasAppId: Boolean(appId),
+        hasAppSecret: Boolean(appSecret),
+      });
       throw new ServiceUnavailableException(
         'Facebook OAuth is not configured on the server.',
       );
