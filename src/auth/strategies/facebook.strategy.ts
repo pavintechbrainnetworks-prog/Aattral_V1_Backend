@@ -25,6 +25,10 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
       clientID,
       clientSecret,
       callbackURL,
+      authorizationURL: 'https://www.facebook.com/v19.0/dialog/oauth',
+      tokenURL: 'https://graph.facebook.com/v19.0/oauth/access_token',
+      profileURL:
+        'https://graph.facebook.com/v19.0/me?fields=id,name,email,picture.type(large)',
       scope: ['email', 'public_profile'],
       profileFields: ['id', 'displayName', 'emails', 'picture.type(large)'],
     });
@@ -48,6 +52,8 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
       const graphUrl = `https://graph.facebook.com/v19.0/me?fields=id,name,email,picture.type(large)&access_token=${encodeURIComponent(accessToken)}`;
       const res = await fetch(graphUrl);
       if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error('[FacebookStrategy] Graph API error:', res.status, errText);
         return done(
           new UnauthorizedException('Failed to verify Facebook access token'),
           false,
