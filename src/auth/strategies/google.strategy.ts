@@ -7,11 +7,11 @@ import { OAuthUserProfile } from '../../users/users.service';
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(config: ConfigService) {
-    const clientID = config.get<string>('google.clientId') || 'not-configured';
+    const clientID = config.get<string>('GOOGLE_CLIENT_ID') || 'not-configured';
     const clientSecret =
-      config.get<string>('google.clientSecret') || 'not-configured';
+      config.get<string>('GOOGLE_CLIENT_SECRET') || 'not-configured';
     const callbackURL =
-      config.get<string>('google.callbackUrl') ||
+      config.get<string>('GOOGLE_CALLBACK_URL') ||
       'http://localhost:5000/api/auth/google/callback';
 
     super({
