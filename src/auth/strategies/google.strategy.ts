@@ -7,11 +7,33 @@ import { OAuthUserProfile } from '../../users/users.service';
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(config: ConfigService) {
-    const clientID = config.get<string>('GOOGLE_CLIENT_ID') || 'not-configured';
+    const clientID =
+      (
+        config.get<string>('google.clientId') ||
+        config.get<string>('GOOGLE_CLIENT_ID') ||
+        process.env.GOOGLE_CLIENT_ID ||
+        ''
+      )
+        .trim()
+        .replace(/^["']|["']$/g, '') || 'not-configured';
     const clientSecret =
-      config.get<string>('GOOGLE_CLIENT_SECRET') || 'not-configured';
+      (
+        config.get<string>('google.clientSecret') ||
+        config.get<string>('GOOGLE_CLIENT_SECRET') ||
+        process.env.GOOGLE_CLIENT_SECRET ||
+        ''
+      )
+        .trim()
+        .replace(/^["']|["']$/g, '') || 'not-configured';
     const callbackURL =
-      config.get<string>('GOOGLE_CALLBACK_URL') ||
+      (
+        config.get<string>('google.callbackUrl') ||
+        config.get<string>('GOOGLE_CALLBACK_URL') ||
+        process.env.GOOGLE_CALLBACK_URL ||
+        ''
+      )
+        .trim()
+        .replace(/^["']|["']$/g, '') ||
       'http://localhost:5000/api/auth/google/callback';
 
     super({
