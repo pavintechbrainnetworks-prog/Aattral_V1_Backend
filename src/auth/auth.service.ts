@@ -10,7 +10,6 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import * as crypto from 'crypto';
 import { CookieOptions } from 'express';
 import { OAuthUserProfile, UsersService } from '../users/users.service';
 import { UserDocument } from '../users/schemas/user.schema';
@@ -25,11 +24,6 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class AuthService {
-  private readonly oauthCodes = new Map<
-    string,
-    { token: string; user: Record<string, any>; expiresAt: number }
-  >();
-
   constructor(
     @InjectModel(Otp.name) private readonly otpModel: Model<OtpDocument>,
     private readonly usersService: UsersService,
@@ -191,35 +185,43 @@ export class AuthService {
 
     const token = this.generateToken(user);
 
-    // Purge any expired codes before issuing a new one-time code
-    const now = Date.now();
-    for (const [k, v] of this.oauthCodes.entries()) {
-      if (v.expiresAt <= now) {
-        this.oauthCodes.delete(k);
-      }
-    }
-
-    const code = crypto.randomBytes(24).toString('hex');
-    this.oauthCodes.set(code, {
-      token,
-      user: userObj,
-      expiresAt: now + 2 * 60 * 1000, // 2 minutes
-    });
+    // Issue a short-lived stateless exchange JWT so it survives restarts & multi-instance routing
+    const code = this.jwtService.sign(
+      { sub: String(user._id), type: 'oauth_exchange' },
+      { expiresIn: '2m' },
+    );
 
     return { code, token, user: userObj };
   }
 
-  exchangeOAuthCode(code: string) {
+  async exchangeOAuthCode(code: string) {
     if (!code || typeof code !== 'string') {
       throw new BadRequestException('Invalid OAuth exchange code');
     }
-    const entry = this.oauthCodes.get(code);
-    this.oauthCodes.delete(code);
 
-    if (!entry || entry.expiresAt <= Date.now()) {
+    let payload: { sub?: string; type?: string };
+    try {
+      payload = this.jwtService.verify(code);
+    } catch {
       throw new UnauthorizedException('OAuth session expired. Please try again.');
     }
 
-    return { token: entry.token, user: entry.user };
+    if (payload?.type !== 'oauth_exchange' || !payload?.sub) {
+      throw new UnauthorizedException('Invalid OAuth session. Please try again.');
+    }
+
+    const user = await this.usersService.findById(payload.sub);
+    if (!user) {
+      throw new UnauthorizedException('User account not found.');
+    }
+    if (!user.active) {
+      throw new UnauthorizedException('Account is inactive.');
+    }
+
+    const userObj = user.toObject ? user.toObject() : { ...user };
+    delete (userObj as any).password;
+
+    const token = this.generateToken(user);
+    return { token, user: userObj };
   }
 }

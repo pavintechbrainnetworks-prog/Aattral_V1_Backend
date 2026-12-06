@@ -127,7 +127,7 @@ export class AuthController {
     @Body() dto: OAuthExchangeDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = this.authService.exchangeOAuthCode(dto.code);
+    const result = await this.authService.exchangeOAuthCode(dto.code);
     res.cookie('access_token', result.token, this.authService.getCookieOptions());
     return { success: true, message: 'OAuth login successful', data: result };
   }
