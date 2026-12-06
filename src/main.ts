@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import helmet from 'helmet';
@@ -11,6 +12,9 @@ async function bootstrap() {
 
   // Security headers
   app.use(helmet());
+
+  // Parse HttpOnly cookies
+  app.use(cookieParser());
 
   // Global API prefix
   app.setGlobalPrefix('api');

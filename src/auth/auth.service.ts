@@ -10,7 +10,9 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { UsersService } from '../users/users.service';
+import * as crypto from 'crypto';
+import { CookieOptions } from 'express';
+import { OAuthUserProfile, UsersService } from '../users/users.service';
 import { UserDocument } from '../users/schemas/user.schema';
 import { MailService } from '../mail/mail.service';
 import { Otp, OtpDocument } from './schemas/otp.schema';
@@ -23,6 +25,11 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly oauthCodes = new Map<
+    string,
+    { token: string; user: Record<string, any>; expiresAt: number }
+  >();
+
   constructor(
     @InjectModel(Otp.name) private readonly otpModel: Model<OtpDocument>,
     private readonly usersService: UsersService,
@@ -30,6 +37,17 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly mailService: MailService,
   ) {}
+
+  getCookieOptions(): CookieOptions {
+    const isProd = this.config.get<string>('nodeEnv') === 'production';
+    return {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      path: '/',
+    };
+  }
 
   private generateToken(user: UserDocument): string {
     return this.jwtService.sign({
@@ -153,5 +171,55 @@ export class AuthService {
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     const user = await this.usersService.update(userId, dto);
     return { user };
+  }
+
+  async handleOAuthLogin(profile: OAuthUserProfile) {
+    const user = await this.usersService.findOrCreateOAuthUser(profile);
+    if (!user.active) {
+      throw new UnauthorizedException('Account is inactive');
+    }
+
+    const loginEntry = new Date().toISOString();
+    void this.usersService
+      .addLoginHistory(String(user._id), loginEntry)
+      .catch((err) => {
+        console.warn('Failed to record OAuth login history:', err?.message || err);
+      });
+
+    const userObj = user.toObject ? user.toObject() : { ...user };
+    delete (userObj as any).password;
+
+    const token = this.generateToken(user);
+
+    // Purge any expired codes before issuing a new one-time code
+    const now = Date.now();
+    for (const [k, v] of this.oauthCodes.entries()) {
+      if (v.expiresAt <= now) {
+        this.oauthCodes.delete(k);
+      }
+    }
+
+    const code = crypto.randomBytes(24).toString('hex');
+    this.oauthCodes.set(code, {
+      token,
+      user: userObj,
+      expiresAt: now + 2 * 60 * 1000, // 2 minutes
+    });
+
+    return { code, token, user: userObj };
+  }
+
+  exchangeOAuthCode(code: string) {
+    if (!code || typeof code !== 'string') {
+      throw new BadRequestException('Invalid OAuth exchange code');
+    }
+    const entry = this.oauthCodes.get(code);
+    this.oauthCodes.delete(code);
+
+    if (!entry || entry.expiresAt <= Date.now()) {
+      throw new UnauthorizedException('OAuth session expired. Please try again.');
+    }
+
+    return { token: entry.token, user: entry.user };
   }
 }

@@ -6,6 +6,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { GoogleStrategy } from './strategies/google.strategy';
+import { FacebookStrategy } from './strategies/facebook.strategy';
+import { GoogleOAuthGuard, FacebookOAuthGuard } from './guards/oauth.guard';
 import { UsersModule } from '../users/users.module';
 import { MailModule } from '../mail/mail.module';
 import { Otp, OtpSchema } from './schemas/otp.schema';
@@ -26,7 +29,14 @@ import { Otp, OtpSchema } from './schemas/otp.schema';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    GoogleStrategy,
+    FacebookStrategy,
+    GoogleOAuthGuard,
+    FacebookOAuthGuard,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}
